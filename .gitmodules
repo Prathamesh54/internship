@@ -1,0 +1,3 @@
+[submodule "src/core"]
+	path = src/core
+	url = git@gitlab.truebyteinnovation.com:cve-track/core.git

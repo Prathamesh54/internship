@@ -1,0 +1,31 @@
+services:
+  ct-license-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command:
+      - "uvicorn"
+      - "main:app"
+      - "--host"
+      - "0.0.0.0"
+      - "--port"
+      - "9090"
+      - "--reload"
+    environment:
+      SERVICE_NAME: "license"
+      JWT_SECRET_KEY: Y3ogJJqoWsij2zWpJilIktLQnyhZVprxd/hs+h4=
+      REDIS_HOST: "10.2.4.108"
+      REDIS_PASSWORD: "cvetrack-password"
+      REDIS_USERNAME: "cvetrack-user"
+      POSTGRES_DB: "dtrack"
+      POSTGRES_HOST: "10.2.4.116"
+      POSTGRES_PASSWORD: "cvetrack_password"
+      POSTGRES_USER: "cvetrack_user"
+      POSTGRES_PORT: 5432
+      CENTRAL_DOMAIN: "https://central.dev.cvetrack.ai"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - 9090:9090
+    volumes:
+      - ./src:/src/
