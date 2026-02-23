@@ -1,109 +1,152 @@
 from typing import Optional, List
 from uuid import UUID
-
 from pypika import Table, PostgreSQLQuery, Parameter
 from core.connector.connector_async_postgres import get_connection
 
 
 class VulnerabilityDAL:
-    """
-    Data Access Layer for Vulnerability operations.
-    Follows the same DAL + tenant schema pattern as LicenseDAL.
-    """
 
-    def __init__(self, schema: str):
-        self.__schema = schema
+    def __init__(self):
+        # MASTER DB schema
+        self.schema = "public"
 
-        self.__tbl_vuln = Table("vulnerabilities", schema=schema)
-        self.__tbl_cvss = Table("cvss_scores", schema=schema)
-        self.__tbl_cwe = Table("vulnerability_cwes", schema=schema)
-        self.__tbl_metadata = Table("vulnerability_metadata", schema=schema)
-        self.__tbl_owasp = Table("vulnerability_owasp_prr", schema=schema)
-        self.__tbl_refs = Table("vulnerability_references", schema=schema)
-        self.__tbl_versions = Table("vulnerability_versions", schema=schema)
+        self.vuln = Table("vulnerabilities", schema=self.schema)
+        self.cvss = Table("cvss_scores", schema=self.schema)
+        self.cwe = Table("vulnerability_cwes", schema=self.schema)
+        self.metadata = Table("vulnerability_metadata", schema=self.schema)
+        self.owasp = Table("vulnerability_owasp_prr", schema=self.schema)
+        self.refs = Table("vulnerability_references", schema=self.schema)
+        self.versions = Table("vulnerability_versions", schema=self.schema)
+        self.projects = Table("affected_projects", schema=self.schema)
 
-    async def get_vulnerability(self, vuln_id: UUID) -> Optional[dict]:
-        conn = await get_connection(self.__schema)
+    async def list_vulnerabilities(self):
+        conn = await get_connection(self.schema)
 
-        query = PostgreSQLQuery.from_(self.__tbl_vuln).select(
-            self.__tbl_vuln.id,
-            self.__tbl_vuln.vuln_id.as_("vulnId"),
-            self.__tbl_vuln.source,
-            self.__tbl_vuln.title,
-            self.__tbl_vuln.subtitle,
-            self.__tbl_vuln.description,
-            self.__tbl_vuln.detail,
-            self.__tbl_vuln.recommendation,
-            self.__tbl_vuln.severity,
-            self.__tbl_vuln.published,
-            self.__tbl_vuln.updated,
-            self.__tbl_vuln.created,
-        ).where(self.__tbl_vuln.id == Parameter('$1'))
+        query = (
+            PostgreSQLQuery.from_(self.vuln)
+            .select(
+                self.vuln.id,
+                self.vuln.vuln_id.as_("vulnId"),
+                self.vuln.title,
+                self.vuln.severity,
+                self.vuln.published,
+            )
+            .orderby(self.vuln.published, order="desc")
+        )
+
+        return await conn.get_all(query.get_sql())
+
+    async def get_vulnerability(self, vuln_id: UUID):
+        conn = await get_connection(self.schema)
+
+        query = (
+            PostgreSQLQuery.from_(self.vuln)
+            .select(
+                self.vuln.id,
+                self.vuln.vuln_id.as_("vulnId"),
+                self.vuln.source,
+                self.vuln.title,
+                self.vuln.subtitle,
+                self.vuln.description,
+                self.vuln.detail,
+                self.vuln.recommendation,
+                self.vuln.severity,
+                self.vuln.published,
+                self.vuln.updated,
+                self.vuln.created,
+            )
+            .where(self.vuln.id == Parameter("$1"))
+        )
 
         return await conn.get(query.get_sql(), args=[str(vuln_id)])
 
-    async def _get_all(self, table: Table, columns: list, vuln_id: UUID) -> List[dict]:
-        conn = await get_connection(self.__schema)
-        query = PostgreSQLQuery.from_(table).select(*columns).where(
-            table.vulnerability_id == Parameter('$1')
+    async def _get_all(self, table: Table, columns: list, vuln_id: UUID):
+        conn = await get_connection(self.schema)
+
+        query = (
+            PostgreSQLQuery.from_(table)
+            .select(*columns)
+            .where(table.vulnerability_id == Parameter("$1"))
         )
+
         return await conn.get_all(query.get_sql(), args=[str(vuln_id)])
 
     async def get_cvss(self, vuln_id: UUID):
         return await self._get_all(
-            self.__tbl_cvss,
+            self.cvss,
             [
-                self.__tbl_cvss.version,
-                self.__tbl_cvss.base_score,
-                self.__tbl_cvss.exploit_score,
-                self.__tbl_cvss.impact_score,
-                self.__tbl_cvss.vector,
+                self.cvss.version,
+                self.cvss.base_score,
+                self.cvss.exploit_score,
+                self.cvss.impact_score,
+                self.cvss.vector,
             ],
             vuln_id,
         )
 
     async def get_cwes(self, vuln_id: UUID):
         return await self._get_all(
-            self.__tbl_cwe,
-            [self.__tbl_cwe.cwe_id],
+            self.cwe,
+            [self.cwe.cwe_id],
             vuln_id,
         )
 
     async def get_metadata(self, vuln_id: UUID):
-        conn = await get_connection(self.__schema)
-        query = PostgreSQLQuery.from_(self.__tbl_metadata).select(
-            self.__tbl_metadata.credits,
-            self.__tbl_metadata.epss_percentile,
-            self.__tbl_metadata.epss_score,
-        ).where(self.__tbl_metadata.vulnerability_id == Parameter('$1'))
+        conn = await get_connection(self.schema)
+
+        query = (
+            PostgreSQLQuery.from_(self.metadata)
+            .select(
+                self.metadata.credits,
+                self.metadata.epss_percentile,
+                self.metadata.epss_score,
+            )
+            .where(self.metadata.vulnerability_id == Parameter("$1"))
+        )
 
         return await conn.get(query.get_sql(), args=[str(vuln_id)])
 
     async def get_owasp_prr(self, vuln_id: UUID):
-        conn = await get_connection(self.__schema)
-        query = PostgreSQLQuery.from_(self.__tbl_owasp).select(
-            self.__tbl_owasp.business_impact_score,
-            self.__tbl_owasp.likelihood_score,
-            self.__tbl_owasp.technical_impact_score,
-            self.__tbl_owasp.vector,
-        ).where(self.__tbl_owasp.vulnerability_id == Parameter('$1'))
+        conn = await get_connection(self.schema)
+
+        query = (
+            PostgreSQLQuery.from_(self.owasp)
+            .select(
+                self.owasp.business_impact_score,
+                self.owasp.likelihood_score,
+                self.owasp.technical_impact_score,
+                self.owasp.vector,
+            )
+            .where(self.owasp.vulnerability_id == Parameter("$1"))
+        )
 
         return await conn.get(query.get_sql(), args=[str(vuln_id)])
 
     async def get_references(self, vuln_id: UUID):
         return await self._get_all(
-            self.__tbl_refs,
-            [self.__tbl_refs.reference_url],
+            self.refs,
+            [self.refs.reference_url],
             vuln_id,
         )
 
     async def get_versions(self, vuln_id: UUID):
         return await self._get_all(
-            self.__tbl_versions,
+            self.versions,
             [
-                self.__tbl_versions.type,
-                self.__tbl_versions.from_version,
-                self.__tbl_versions.to_version,
+                self.versions.type,
+                self.versions.from_version,
+                self.versions.to_version,
+            ],
+            vuln_id,
+        )
+
+    async def get_affected_projects(self, vuln_id: UUID):
+        return await self._get_all(
+            self.projects,
+            [
+                self.projects.project_id,
+                self.projects.project_name,
+                self.projects.version,
             ],
             vuln_id,
         )

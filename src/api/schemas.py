@@ -1,7 +1,15 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 from typing import List, Optional
 from uuid import UUID
 from datetime import datetime
+
+
+class VulnerabilityListItem(BaseModel):
+    id: UUID
+    vulnId: str
+    title: str
+    severity: str
+    published: datetime
 
 
 class CVSS(BaseModel):
@@ -37,6 +45,12 @@ class VulnerabilityVersion(BaseModel):
     type: str
     fromVersion: Optional[str]
     toVersion: Optional[str]
+
+
+class AffectedProject(BaseModel):
+    projectId: str
+    projectName: str
+    version: Optional[str]
 
 
 class Vulnerability(BaseModel):
